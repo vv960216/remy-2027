@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>雷米 2027 工作站</title>
+<meta name="claude:search" content="手機優先的 2027 年度規劃工作站：能量切換、五大軌道、月曆、股票筆記、資料備份、體態紀錄。奶油白與馬卡龍色的編輯風的個人成長儀表板。">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<style>
+:root{color-scheme:light}
+body{margin:0;background:#FAF7F2;color:#2E2A2B;font-family:'Noto Sans TC',system-ui,sans-serif}
+h1,h2,.serif{font-family:'Instrument Serif','Noto Serif TC',serif}
+.card{background:#FFFDFA;border:1px solid #2E2A2B26;border-radius:18px;padding:14px}
+.in{width:100%;min-width:0;background:#fff;border:1px solid #2E2A2B26;border-radius:12px;padding:8px 10px;font-size:16px;color:#2E2A2B}
+.btn{border:1px solid #2E2A2B40;border-radius:999px;padding:8px 14px;font-size:14px;background:#FFFDFA}
+:focus-visible{outline:2px solid #6F5FA8;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+function useStore(key,init){
+  const [v,set]=useState(()=>{try{const s=localStorage.getItem('remy:'+key);return s?JSON.parse(s):init}catch(e){return init}});
+  useEffect(()=>{try{localStorage.setItem('remy:'+key,JSON.stringify(v))}catch(e){}},[v]);
+  return [v,set];
+}
+function Icon({n,s=18,c}){
+  const node=lucide.icons[n]; if(!node) return null;
+  const kids=typeof node[0]==='string'?node[2]:node;
+  return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c||'currentColor'} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kids.map(([T,a],i)=><T key={i} {...a}/>)}</svg>;
+}
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date();
+const month=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+const today=`${month}-${pad(now.getDate())}`;
+const mute='text-[#767074]';
+
+const ENERGY={
+ high:{name:'高電量',bg:'#E5E0F5',tracks:['A','B'],tip:'做一段 30–60 秒切片盲聽，接著錄 3–5 句心得。有餘力再開波形剪輯。'},
+ mid:{name:'中電量',bg:'#F6EBD6',tracks:['C','D'],tip:'挑一件輕整理：5 個易混詞，或一則公司／ETF 筆記。做 25 分鐘就收。'},
+ low:{name:'低電量（10 分）',bg:'#DCEAF2',tracks:['E'],tip:'10 分鐘保底：聽一段英文或伸展，然後安心休息。這樣就算數。'}
+};
+const LOOK={A:['#E5E0F5','AudioLines','30–60 秒盲聽・波形剪輯'],B:['#F6EBD6','BookOpen','高頻詞＋句型・Q3 模考'],C:['#DCEAF2','Presentation','48 小時檢查・易混詞・追問'],D:['#F6EBD6','Coins','公司／ETF 筆記・每週防呆'],E:['#F6E2E5','Moon','30 分鐘關機・瑜伽與健身']};
+const TRACKS=[
+ {id:'A',t:'英文口說與 YouTube',c:'#A78BFA',i:'Mic',steps:['30–60 秒切片盲聽','標記重音與連音','寫或說 3–5 句心得','看波形剪輯'],note:'Q1–Q2 每 2–4 週完成 1 支。'},
+ {id:'B',t:'考試與基礎回補',c:'#A78BFA',i:'BookOpen',steps:['Q1–Q2：挑 5–10 個高頻詞＋1 個句型','Q3：檢定與模考','Q4：錯題回推與報考'],note:'小量回補，比一次塞滿更留得住。'},
+ {id:'C',t:'課堂簡報防呆 SOP',c:'#E6C79C',i:'Presentation',steps:['前 48 小時錄音並看波形','整理 5 個易混詞','準備 3 題追問與短答'],note:'目標是講得清楚，不必完美。'},
+ {id:'D',t:'股市與理財研究',c:'#E6C79C',i:'LineChart',steps:['每月 1–2 家公司或 ETF 筆記','每週 3 分鐘帳戶防呆：扣款、餘額、異常交易'],note:'先理解，再行動。'},
+ {id:'E',t:'心靈平靜、睡眠與身體緩衝',c:'#C9808A',i:'Moon',steps:['睡前 30 分鐘關機線','晨間無手機開場','健身或慢跑＋瑜伽覺察'],note:'休息是計畫的一部分。'}
+];
+const Q=['打底：建立小節奏','穩定輸出：每 2–4 週 1 支影片','檢定與模考','錯題回推與報考'];
+
+function Title({children,icon,c='#5F595C'}){return <h2 className="text-lg mb-3 flex items-center gap-2"><Icon n={icon} c={c}/>{children}</h2>}
+
+function Tracks({energy}){
+  const [open,setOpen]=useState(null);
+  const [done,setDone]=useStore('steps',{});
+  return <section className="space-y-2"><h2 className="text-lg">五大軌道</h2>{TRACKS.map(k=>{const [bg,ic,sub]=LOOK[k.id],o=open===k.id,hot=ENERGY[energy].tracks.includes(k.id);return(
+    <div key={k.id} className="rounded-2xl border" style={{background:bg,borderColor:hot?'#2E2A2B':'#2E2A2B26'}}>
+      <button className="w-full flex items-center gap-3 px-4 py-3 text-left" aria-expanded={o} onClick={()=>setOpen(o?null:k.id)}>
+        <span className="flex-1"><span className="block text-sm font-bold">軌道 {k.id}・{k.t}</span><span className="block text-xs text-[#5F595C]">{sub}</span>{hot&&<span className="text-xs">✦ 適合今天的電量</span>}</span>
+        <Icon n={ic} s={22} c="#5F595C"/>
+      </button>
+      {o&&<div className="mx-2 mb-2 p-3 rounded-xl bg-[#FFFDFA] space-y-2">{k.steps.map((t,i)=>{const key=k.id+i;return <label key={key} className="flex gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 accent-[#2E2A2B]" checked={!!done[key]} onChange={()=>setDone({...done,[key]:!done[key]})}/><span className={done[key]?mute:''}>{t}</span></label>})}<p className={'text-xs '+mute}>{k.note}</p></div>}
+    </div>)})}</section>;
+}
+
+function Home({energy,setEnergy}){
+  const [must,setMust]=useStore('must',{});
+  const [log,setLog]=useStore('checkin',{});
+  const [quick,setQuick]=useStore('quick',{power:'',main:'',exit:''});
+  const m=must[today]||{t:'',done:false},done=log[today]?.done||{};
+  const save=v=>setMust({...must,[today]:{...m,...v}});
+  return <>
+    <div className="grid grid-cols-3 gap-2">{Object.entries(ENERGY).map(([k,v])=><button key={k} aria-pressed={k===energy} onClick={()=>setEnergy(k)} className="rounded-full border py-2 text-sm" style={{background:k===energy?v.bg:'#FFFDFA',borderColor:k===energy?'#2E2A2B':'#2E2A2B26'}}>{v.name.split('（')[0]}</button>)}</div>
+    <section className="rounded-2xl border border-[#2E2A2B]/15 bg-[#DCEAF2] p-4"><h2 className="text-xl">Today Must</h2>
+      <div className="flex gap-3 items-center mt-2"><input type="checkbox" aria-label="完成" className="w-5 h-5 accent-[#2E2A2B]" checked={m.done} onChange={()=>save({done:!m.done})}/><input className="in" placeholder={energy==='low'?'聽 1 段英文就好':'今天只選一件事'} value={m.t} onChange={e=>save({t:e.target.value})}/></div></section>
+    <section className="rounded-2xl border border-[#2E2A2B]/15 bg-[#F6E2E5] p-4"><h2 className="text-xl">Today Skip</h2>
+      {DONT.map(t=><label key={t} className="flex gap-3 text-sm py-1"><input type="checkbox" className="accent-[#2E2A2B]" checked={!!done[t]} onChange={()=>setLog({...log,[today]:{energy,done:{...done,[t]:!done[t]}}})}/>{t}</label>)}</section>
+    <button aria-pressed={energy==='low'} onClick={()=>setEnergy(energy==='low'?'mid':'low')} className="w-full rounded-2xl border border-[#2E2A2B]/25 py-3 font-bold" style={{background:energy==='low'?'#E5E0F5':'#FFFDFA'}}>✦ {energy==='low'?'10 分鐘免死金牌生效中':'啟用 10 分鐘免死金牌'}</button>
+    <details className="card"><summary className="serif text-lg">五大軌道</summary><div className="mt-2"><Tracks energy={energy}/></div></details>
+    <details className="card"><summary className="serif text-lg">本週主線、卡關出口與年度信</summary><div className="mt-2 space-y-2">
+      {[['main','本週唯一主線'],['exit','卡關出口']].map(([k,l])=><label key={k} className="block text-sm">{l}<input className="in" value={quick[k]} onChange={e=>setQuick({...quick,[k]:e.target.value})}/></label>)}<Letter/></div></details>
+  </>;
+}
+
+function Letter(){
+  const [l,setL]=useStore('letter',{text:'',sealed:false});
+  return <section className="card">
+    <Title icon="Mail" c="#9C4F5A">給 2027 自己的信</Title>
+    <p className="serif leading-7 mb-3">像 Jenny 這樣獨一無二的人，不需要活成別人的版本。妳慢慢走，也是在往前。</p>
+    {l.sealed?<p className={'text-sm mb-3 '+mute}>信已封存，想看的時候再打開。</p>:<textarea className="in mb-3" rows="6" placeholder="親愛的 2027 的我：" value={l.text} onChange={e=>setL({...l,text:e.target.value})}/>}
+    <button className="btn" disabled={!l.sealed&&!l.text.trim()} onClick={()=>setL({...l,sealed:!l.sealed})}>{l.sealed?'拆開信':'封存這封信'}</button>
+  </section>;
+}
+
+function copyText(t){
+  const fallback=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok?Promise.resolve():Promise.reject()};
+  return navigator.clipboard?navigator.clipboard.writeText(t).catch(fallback):fallback();
+}
+function Copy({text,label}){
+  const [m,setM]=useState('');
+  return <button className="btn" onClick={()=>copyText(text).then(()=>setM('已複製'),()=>setM('請長按文字手動複製')).then(()=>setTimeout(()=>setM(''),2000))}>{m||label}</button>;
+}
+
+function parse(s){
+  const all=[...s.matchAll(/(^|\s|\$)(\d[\d,]*(\.\d+)?)\s*(元|塊)?(?=\s|$)/g)];
+  const m=all[all.length-1]||s.match(/()(\d[\d,]*(\.\d+)?)\s*(元|塊)?/);
+  if(!m) return null;
+  const item=s.replace(m[0],' ').trim().replace(/\s+/g,' ')||'未命名';
+  const cat=[['收入',/薪|收入|獎金|打工|股利/],['餐飲',/早餐|午餐|晚餐|宵夜|飯|麵|咖啡|飲|茶/],['交通',/車|捷運|油|票|高鐵/],['學習',/書|課|報名|考/],['健康',/健身|瑜伽|藥|診/]].find(x=>x[1].test(item));
+  return [today,cat?cat[0]:'其他',item,+m[2].replace(/,/g,''),cat&&cat[0]==='收入'?'收入':'支出'];
+}
+
+function LedgerBox({port,setPort}){
+  const [ledger,setLedger]=useStore('ledger',[]);
+  const [body]=useStore('measure',{});
+  const [days]=useStore('days',{});
+  const [text,setText]=useState(''),[err,setErr]=useState('');
+  const [tab,setTab]=useState('Ledger');
+  const [p,setP]=useState(['','','','ETF']);
+  const [news,setNews]=useStore('news',['','','','']);
+  const add=()=>{const r=parse(text);if(!r){setErr('加上金額就能記了，例如「午餐 120 飯糰」。');return}setLedger([...ledger,r]);setText('');setErr('');setTab('Ledger')};
+  const months=[...new Set([...Object.keys(body),...Object.keys(days).map(d=>d.slice(0,7))])].sort();
+  const bodyRows=months.map(m=>[m+'-01',body[m]?.waist||'',body[m]?.hip||'',body[m]?.thigh||'',Object.entries(days).filter(([d])=>d.startsWith(m)).reduce((n,[,v])=>n+['健身','慢跑','瑜伽覺察'].filter(x=>v[x]).length,0)]);
+  const y=now.getFullYear(),mo=now.getMonth()+1;
+  const range=(s,col)=>`${s}!A:A,">="&DATE(${y},${mo},1),${s}!A:A,"<"&DATE(${y},${mo+1},1)`;
+  const T={
+    Ledger:{h:['日期','類別','項目','金額','收支'],r:ledger,f:`=SUMIFS(Ledger!D:D,Ledger!E:E,"支出",${range('Ledger')})`,d:'本月支出合計'},
+    Portfolio_Watch:{h:['代號','名稱','市值','類型','理由'],r:port,f:'=SUMIFS(Portfolio_Watch!C:C,Portfolio_Watch!D:D,"ETF")',d:'ETF 市值合計'},
+    Body_Log:{h:['月份','腰圍','臀圍','大腿','運動次數'],r:bodyRows,f:`=SUMIFS(Body_Log!E:E,${range('Body_Log')})`,d:'本月運動次數'}
+  }[tab];
+  const del=i=>tab==='Ledger'?setLedger(ledger.filter((_,j)=>j!==i)):setPort(port.filter((_,j)=>j!==i));
+  return <>
+    <section className="card">
+      <Title icon="PenLine">白話記帳</Title>
+      <div className="flex gap-2"><input className="in" aria-label="記帳內容" placeholder="午餐 120 飯糰" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==='Enter'&&!e.nativeEvent.isComposing&&add()}/><button className="btn shrink-0" onClick={add}>記一筆</button></div>
+      {err&&<p className="text-sm text-[#9C4F5A] mt-2">{err}</p>}
+    </section>
+    <section className="card">
+      <div className="flex gap-1 mb-3">{['Ledger','Portfolio_Watch','Body_Log'].map(n=><button key={n} onClick={()=>setTab(n)} className={'text-xs px-2.5 py-2 rounded-full '+(n===tab?'bg-[#2E2A2B] text-[#FAF7F2]':mute)}>{n}</button>)}</div>
+      {tab==='Portfolio_Watch'&&<div className="grid grid-cols-2 gap-2 mb-3">{['代號','名稱','市值'].map((l,i)=><input key={l} className="in" placeholder={l} inputMode={i===2?'decimal':'text'} value={p[i]} onChange={e=>setP(p.map((v,j)=>j===i?e.target.value:v))}/>)}<select className="in" value={p[3]} onChange={e=>setP([p[0],p[1],p[2],e.target.value])}><option>ETF</option><option>個股</option></select><button className="btn col-span-2" onClick={()=>{if(p[0].trim()){setPort([...port,[p[0],p[1],+p[2]||0,p[3]]]);setP(['','','','ETF'])}}}>加入觀察列</button></div>}
+      <div className="overflow-x-auto"><table className="w-full text-xs whitespace-nowrap"><thead><tr className="bg-[#F6EBD6]">{T.h.map(h=><th key={h} className="text-left py-2 pr-3 font-medium">{h}</th>)}<th/></tr></thead>
+        <tbody>{T.r.map((r,i)=><tr key={i} className="border-t border-[#2E2A2B]/10">{r.map((c,j)=><td key={j} className="py-2 pr-3">{c}</td>)}<td>{tab!=='Body_Log'&&<button aria-label="刪除此列" className={mute} onClick={()=>del(i)}><Icon n="X" s={14}/></button>}</td></tr>)}</tbody></table></div>
+      {!T.r.length&&<p className={'text-sm py-3 '+mute}>{tab==='Body_Log'?'到 Body 分頁填圍度或勾運動，這裡會自動出現。':'加入第一筆，表格就會出現。'}</p>}
+      <p className={'text-xs mt-3 '+mute}>{T.d}公式</p><code className="block text-xs break-all my-2">{T.f}</code>
+      <div className="flex gap-2 flex-wrap"><Copy text={T.f} label="複製 SUMIFS"/><Copy text={[T.h,...T.r].map(r=>r.join('\t')).join('\n')} label="複製表格到 Excel"/></div>
+    </section>
+  </>;
+}
+
+function Body({low}){
+  const [m,setM]=useState(month);
+  const [data,setData]=useStore('measure',{});
+  const [days,setDays]=useStore('days',{});
+  const [photos,setPhotos]=useStore('photos',{});
+  const d=days[today]||{};
+  const flip=k=>setDays({...days,[today]:{...d,[k]:!d[k]}});
+  const upload=(k,file)=>{if(!file)return;const img=new Image();img.onload=()=>{const r=Math.min(1,600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*r;c.height=img.height*r;c.getContext('2d').drawImage(img,0,0,c.width,c.height);setPhotos(o=>({...o,[k]:c.toDataURL('image/jpeg',.75)}));URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(file)};
+  return <>
+    <BodyCalc low={low}/>
+    <section className="card">
+      <Title icon="Sun" c="#9C4F5A">自然光對照</Title>
+      <div className="grid grid-cols-2 gap-2">{['Before','Current'].map(k=><label key={k} className="relative aspect-[3/4] rounded-2xl overflow-hidden border border-dashed border-[#2E2A2B]/30 flex flex-col items-center justify-center cursor-pointer">
+        {photos[k]?<img src={photos[k]} alt={k} className="absolute inset-0 w-full h-full object-cover"/>:<><Icon n="Camera" c="#9C4F5A" s={26}/><span className={'text-xs mt-2 '+mute}>點一下放照片</span></>}
+        <span className="absolute bottom-2 left-2 text-xs bg-[#FAF7F2]/90 rounded-full px-2 py-1">{k}</span><input type="file" accept="image/*" className="sr-only" onChange={e=>upload(k,e.target.files[0])}/></label>)}</div>
+      <p className={'text-xs mt-2 '+mute}>同一扇窗、同一時間、同一姿勢。照片只存在這個瀏覽器。</p>
+    </section>
+    <section className="card">
+      <Title icon="Ruler" c="#9C4F5A">每月圍度（公分）</Title>
+      <input type="month" className="in mb-2" aria-label="月份" value={m} onChange={e=>setM(e.target.value||month)}/>
+      <div className="grid grid-cols-3 gap-2">{[['waist','腰圍'],['hip','臀圍'],['thigh','大腿']].map(([k,l])=>{const prev=Object.keys(data).filter(x=>x<m&&data[x][k]).sort().pop(),v=data[m]?.[k]||'';return <label key={k} className="text-sm">{l}<input className="in mt-1" inputMode="decimal" value={v} onChange={e=>setData({...data,[m]:{...data[m],[k]:e.target.value}})}/><span className={'text-xs '+mute}>{prev&&v&&!isNaN(v-data[prev][k])?`較上次 ${(v-data[prev][k]>0?'+':'')}${(v-data[prev][k]).toFixed(1)}`:' '}</span></label>})}</div>
+    </section>
+    <section className="card">
+      <Title icon="HeartPulse" c="#9C4F5A">今天的身體緩衝</Title>
+      {['健身','慢跑','瑜伽覺察','睡前 30 分鐘關機'].map(k=><button key={k} role="switch" aria-checked={!!d[k]} onClick={()=>flip(k)} className="w-full flex justify-between items-center py-3 text-sm">{k}<span className="w-11 h-6 rounded-full p-0.5" style={{background:d[k]?'#C9808A':'#2E2A2B26'}}><span className="block w-5 h-5 rounded-full bg-white transition-transform" style={{transform:d[k]?'translateX(20px)':'none'}}/></span></button>)}
+    </section>
+  </>;
+}
+
+const cap=n=>window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null);
+function useCap(n){const [c,set]=useState(null);useEffect(()=>{cap(n).then(set)},[]);return c}
+const uid=()=>Date.now()+Math.random();
+function X({on}){return <button aria-label="刪除" className={mute} onClick={on}><Icon n="X" s={14}/></button>}
+
+const DO={high:['30–60 秒盲聽＋3–5 句心得','剪一小段影片','運動 30 分鐘'],mid:['整理 5 個易混詞','讀一則公司／ETF 資料 25 分鐘','快走或瑜伽 20 分鐘'],low:['聽 1 段英文（10 分鐘內）','喝水＋伸展','準時關機休息']};
+const DONT=['不滑社群開場','不熬夜剪輯','不追短線'];
+const MARKS=[['pre','簡報前48h','#DCEAF2','簡'],['film','拍片','#E5E0F5','拍'],['body','體態對照','#F6E2E5','體'],['backup','備份日','#F6EBD6','備']];
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function Calendar(){
+  const [old]=useStore('events',{});
+  const [marks,setMarks]=useStore('marks',{});
+  const [notes,setNotes]=useStore('monthnote',{});
+  const [ym,setYm]=useStore('calMonth','2027-01');
+  const [sel,setSel]=useState(ym===month?today:ym+'-01');
+  const [y,m]=ym.split('-').map(Number);
+  const move=k=>{const v=iso(new Date(y,m-1+k,1)).slice(0,7);setYm(v);setSel(v+'-01')};
+  const get=k=>marks[k]||{types:[],note:(old[k]||[]).map(e=>e.t).join('\n')};
+  const c=get(sel);
+  const flip=id=>setMarks({...marks,[sel]:{...c,types:c.types.includes(id)?c.types.filter(x=>x!==id):[...c.types,id]}});
+  const before=()=>{const next={...marks},[a,b,d]=sel.split('-').map(Number);[1,2].forEach(n=>{const k=iso(new Date(a,b-1,d-n)),v=get(k);next[k]={...v,types:[...new Set([...v.types,'pre'])]}});setMarks(next)};
+  return <>
+    <section className="card">
+      <div className="flex justify-between items-center mb-2"><button className="btn" aria-label="上個月" onClick={()=>move(-1)}>‹</button><h2 className="text-xl">{y} 年 {m} 月</h2><button className="btn" aria-label="下個月" onClick={()=>move(1)}>›</button></div>
+      <div className="grid grid-cols-7 text-center text-sm gap-1">{[...'日一二三四五六'].map(d=><span key={d} className={'text-xs '+mute}>{d}</span>)}
+        {[...Array(new Date(y,m-1,1).getDay())].map((_,i)=><span key={'b'+i}/>)}
+        {[...Array(new Date(y,m,0).getDate())].map((_,i)=>{const k=`${ym}-${pad(i+1)}`,v=get(k);return <button key={k} onClick={()=>setSel(k)} aria-pressed={sel===k} className="h-12 rounded-xl border" style={{borderColor:sel===k?'#2E2A2B':k===today?'#2E2A2B55':'#2E2A2B14'}}>{i+1}<span className="flex justify-center gap-px h-3 text-[9px] leading-3">{MARKS.filter(x=>v.types.includes(x[0])).map(x=><span key={x[0]} style={{background:x[2]}}>{x[3]}</span>)}{v.note&&!v.types.length?'•':''}</span></button>})}</div>
+    </section>
+    <section className="card"><h2 className="text-lg mb-2">{sel}</h2>
+      <div className="flex flex-wrap gap-1.5">{MARKS.map(([id,l,bg])=><button key={id} className="btn" aria-pressed={c.types.includes(id)} style={c.types.includes(id)?{background:bg,borderColor:'#2E2A2B'}:{}} onClick={()=>flip(id)}>{l}</button>)}</div>
+      <button className="btn mt-2" onClick={before}>這天要簡報：標記前 48h</button>
+      <textarea rows="4" className="in mt-2" aria-label="當日備註" placeholder="當日備註" value={c.note} onChange={e=>setMarks({...marks,[sel]:{...c,note:e.target.value}})}/>
+    </section>
+    <label className="card block text-sm">本月備註<textarea rows="3" className="in mt-1" value={notes[ym]||''} onChange={e=>setNotes({...notes,[ym]:e.target.value})}/></label>
+  </>;
+}
+
+const WORKOUT_PRESETS=[['glutes','練臀（Glutes）',160,'臀'],['legs','練腿（Legs）',190,'腿'],['back','練背（Back）',150,'背'],['chest','練胸（Chest）',145,'胸'],['shoulder','練肩（Shoulder）',130,'肩'],['run','慢跑（Jogging）',260,'有氧'],['yoga','瑜伽覺察（Yoga）',95,'瑜伽']].map(([id,label,kcalPer30m,part])=>({id,label,kcalPer30m,part}));
+const MEAL_PRESETS=[['雞胸肉健康便當',520,35,12,7],['一般排骨/雞腿便當',780,28,30,4],['茶葉蛋 2 顆',150,13,10,0],['無糖豆漿 1 瓶',140,14,6,2],['超商飯糰 1 個',210,5,4,1],['燙青菜 1 份',80,3,4,4],['無調味堅果 1 小把',180,5,16,2],['水果 1 份（芭樂/蘋果）',70,1,0,4]];
+function calculateDailyTargets({weightKg=55,heightCm=162,age=20,goal='tone'}){
+  const bmr=10*weightKg+6.25*heightCm-5*age-161,tdee=Math.round(bmr*1.45);
+  const targetKcal=Math.max(1200,tdee+(goal==='cut'?-250:goal==='gain'?200:0));
+  return {bmr:Math.round(bmr),tdee,targetKcal,targetProtein:Math.round(weightKg*1.6),targetFat:Math.round(targetKcal*.25/9),targetFiber:25};
+}
+function evaluateDailyBody(meals,workouts,t){
+  const intake=meals.reduce((a,m)=>{['kcal','protein','fat','fiber'].forEach(k=>a[k]+=(+m[k]||0)*(m.qty||1));return a},{kcal:0,protein:0,fat:0,fiber:0});
+  const burnedKcal=workouts.reduce((s,w)=>s+w.kcal,0);
+  const gaps=[['蛋白質','protein',t.targetProtein,.85,'可補 1 瓶無糖豆漿或 2 顆茶葉蛋'],['健康油脂','fat',t.targetFat,.75,'可補 1 小把堅果或一點酪梨/橄欖油'],['膳食纖維','fiber',t.targetFiber,.75,'可補 1 份燙青菜或芭樂']]
+    .filter(([,k,g,r])=>intake[k]<g*r).map(([nutrient,key,g,,tip])=>({nutrient,key,diff:Math.round(g-intake[key]),tip}));
+  return {intake,burnedKcal,gaps};
+}
+function getWeeklyPartSuggestion(list){
+  const count={臀:0,腿:0,背:0,胸:0,肩:0,有氧:0,瑜伽:0};
+  list.forEach(w=>{const p=w.part.startsWith('有氧')?'有氧':w.part;if(count[p]!==undefined)count[p]++});
+  const missing=Object.keys(count).filter(p=>!count[p]);
+  return missing.length?`這週還沒練到：${missing.join('、')}（低電量也可以先選瑜伽或短暫伸展）`:'這週全身部位都很平均，記得安排休息日與睡前 30 分鐘關機。';
+}
+
+function Workout({kg,setKg}){
+  const [list,setList]=useStore('workouts',[]);
+  const [sel,setSel]=useState('glutes'),[f,setF]=useState({move:'',sets:'',min:'30'});
+  const p=WORKOUT_PRESETS.find(x=>x.id===sel);
+  const est=Math.round(p.kcalPer30m*(+f.min||0)/30*(kg/55));
+  const since=new Date(now);since.setDate(since.getDate()-6);
+  const from=`${since.getFullYear()}-${pad(since.getMonth()+1)}-${pad(since.getDate())}`;
+  const sum=l=>l.reduce((a,x)=>a+x.kcal,0),mine=list.filter(x=>x.date===today);
+  return <section className="card"><Title icon="Dumbbell">訓練紀錄</Title>
+    <p className="text-sm rounded-xl bg-[#E5E0F5] p-2 mb-2">{getWeeklyPartSuggestion(list.filter(x=>x.date>=from&&x.date<=today))}</p>
+    <div className="flex flex-wrap gap-1.5 mb-2">{WORKOUT_PRESETS.map(x=><button key={x.id} aria-pressed={sel===x.id} onClick={()=>setSel(x.id)} className="btn" style={sel===x.id?{background:'#F6E2E5'}:{}}>{x.label}</button>)}</div>
+    <div className="grid grid-cols-2 gap-2">{[['move','動作，例：臀推'],['sets','組數，例：4×12'],['min','分鐘']].map(([k,l])=><input key={k} className="in" aria-label={l} placeholder={l} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/>)}<label className="text-xs flex items-center gap-1">體重kg<input className="in" type="number" value={kg} onChange={e=>setKg(+e.target.value)}/></label></div>
+    <button className="btn mt-2" disabled={!(+f.min>0)} onClick={()=>{setList([...list,{...f,part:p.part,id:uid(),date:today,kcal:est}]);setF({move:'',sets:'',min:'30'})}}>記下（約 {est} kcal）</button>
+    {mine.map(x=><div key={x.id} className="flex justify-between text-sm py-1"><span>{x.part}・{x.move||'自由訓練'} {x.sets}・{x.min} 分・{x.kcal} kcal</span><X on={()=>setList(list.filter(y=>y.id!==x.id))}/></div>)}
+    <p className={'text-xs mt-2 '+mute}>消耗估算：今天 {sum(mine)}、本月 {sum(list.filter(x=>x.date.startsWith(month)))} kcal。</p></section>;
+}
+
+function Food({kg,low}){
+  const [list,setList]=useStore('foods',[]);
+  const [pf,setPf]=useStore('profile',{heightCm:162,age:20,goal:'tone'});
+  const blank={name:'',kcal:'',p:'',f:'',fi:''};
+  const [x,setX]=useState(blank),[msg,setMsg]=useState('');
+  const sample=useCap('sample');
+  const cols=[['kcal','熱量'],['p','蛋白質'],['f','油脂'],['fi','膳食纖維']];
+  const mine=list.filter(a=>a.date===today);
+  const t=calculateDailyTargets({weightKg:kg||55,...pf});
+  const r=evaluateDailyBody(mine.map(a=>({kcal:a.kcal,protein:a.p,fat:a.f,fiber:a.fi})),[],t);
+  const blankKey={protein:'p',fat:'f',fiber:'fi'};
+  const add=a=>setList([...list,{...a,id:uid(),date:today}]);
+  const guess=async()=>{setMsg('估算中…');try{const g=await sample.json(`估算這份台灣飲食的營養，只回傳 JSON {"kcal":數字,"p":蛋白質克,"f":油脂克,"fi":膳食纖維克}：${x.name}`);setX(o=>({...o,kcal:+g.kcal||'',p:+g.p||'',f:+g.f||'',fi:+g.fi||''}));setMsg('這是 AI 粗估，可以自己修改。')}catch(e){setMsg('暫時估不出來，請手動填。')}};
+  return <section className="card"><Title icon="Utensils">今天吃了什麼</Title>
+    <div className="flex flex-wrap gap-1.5 mb-2">{MEAL_PRESETS.map(([name,kcal,p,f,fi])=><button key={name} className="btn" onClick={()=>add({name,kcal,p,f,fi})}>＋{name}</button>)}</div>
+    <input className="in mb-2" placeholder="其他餐點" value={x.name} onChange={e=>setX({...x,name:e.target.value})}/>
+    <div className="grid grid-cols-4 gap-1">{cols.map(([k,l])=><label key={k} className="text-xs">{l}<input className="in" inputMode="decimal" value={x[k]} onChange={e=>setX({...x,[k]:e.target.value})}/></label>)}</div>
+    <div className="flex gap-2 mt-2">{sample&&<button className="btn" disabled={!x.name.trim()} onClick={guess}>AI 幫我估</button>}<button className="btn" disabled={!x.name.trim()} onClick={()=>{add(x);setX(blank);setMsg('')}}>記下這餐</button></div>
+    {msg&&<p className="text-xs mt-1">{msg}</p>}
+    <CsvPaste list={list} setList={setList} low={low}/>
+    {mine.map(a=><div key={a.id} className="flex justify-between text-sm py-1"><span>{a.name}・{a.kcal||'?'} kcal</span><X on={()=>setList(list.filter(b=>b.id!==a.id))}/></div>)}
+    {low?<p className="rounded-xl bg-[#E5E0F5] p-3 mt-2 text-sm">低電量模式：營養缺口數值先收起來。有吃、有休息就好。</p>:<><div className="rounded-xl bg-[#F6EBD6] p-3 mt-2 text-sm space-y-1">{!mine.length?<p>記下第一餐，這裡會整理營養缺口。</p>:<><p>今天記錄 {Math.round(r.intake.kcal)} kcal（參考 {t.targetKcal}）</p>{r.gaps.filter(g=>!mine.some(a=>a[blankKey[g.key]]==='')).map(g=><p key={g.key}>{g.nutrient}還差約 {g.diff} g：{g.tip}</p>)}{mine.some(a=>a.p===''||a.f===''||a.fi==='')&&<p>有餐點的營養還沒估完，缺口先不全列。</p>}{!r.gaps.length&&<p>今天三項都有照顧到。</p>}</>}</div>
+    <div className="grid grid-cols-3 gap-1 mt-2">{[['heightCm','身高 cm'],['age','年齡']].map(([k,l])=><label key={k} className="text-xs">{l}<input className="in" type="number" value={pf[k]} onChange={e=>setPf({...pf,[k]:+e.target.value})}/></label>)}<label className="text-xs">方向<select className="in" value={pf.goal} onChange={e=>setPf({...pf,goal:e.target.value})}><option value="tone">維持線條</option><option value="cut">緩和減脂</option><option value="gain">增肌</option></select></label></div>
+    <p className={'text-xs mt-1 '+mute}>參考目標：蛋白質 {t.targetProtein}g、油脂 {t.targetFat}g、纖維 {t.targetFiber}g。依 Mifflin-St Jeor 公式粗估，非營養或醫療建議。</p></>}</section>;
+}
+function CsvPaste({list,setList,low}){
+  const [t,setT]=useState(''),[m,setM]=useState('');
+  const load=()=>{const add=[];let lines=t.split(/\r?\n/),json=null;const raw=t.replace(/```(json|csv)?/g,'').trim();
+    if(/^[\[{]/.test(raw)){try{const j=JSON.parse(raw);json=[].concat(j.meals||j)}catch(e){setM('JSON 格式讀不懂，請確認是否複製完整。');return}}
+    const q=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\n/g,' ')+'"';
+    if(json)lines=json.map(o=>[o.date||o['日期']||today,o.name||o['餐點名稱'],o.kcal??o['熱量'],o.protein??o.p??o['蛋白質'],o.fat??o.f??o['油脂'],o.fiber??o.fi??o['膳食纖維'],o.memo||o['備註']].map(q).join(','));
+    else lines=raw.split(/\r?\n/);
+    lines.forEach(line=>{const c=(line.match(/("(?:[^"]|"")*"|[^,\t]*)([,\t]|$)/g)||[]).map(v=>v.replace(/[,\t]$/,'').trim().replace(/^"|"$/g,'').replace(/""/g,'"'));const [date,name,kcal='',p='',f='',fi='',memo='']=c;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(date)&&name&&![...list,...add].some(a=>a.date===date&&a.name===name))add.push({id:uid(),date,name,kcal,p,f,fi,memo})});
+    if(add.length){setList([...list,...add]);setT('')}setM(add.length?`已匯入 ${add.length} 筆`:'沒有新資料。日期請用 2026-12-30 的格式。')};
+  const days=[...new Set(list.map(a=>a.date))].sort().reverse().slice(0,7);
+  const sum=(d,k)=>Math.round(list.filter(a=>a.date===d).reduce((n,a)=>n+(+a[k]||0),0));
+  return <details open className="my-2"><summary className="text-sm py-1 font-bold">貼上 AI 食物 JSON/CSV 一鍵匯入</summary>
+    <textarea rows="4" className="in" aria-label="貼上飲食 CSV" placeholder="日期,餐點名稱,熱量,蛋白質,油脂,膳食纖維,備註" value={t} onChange={e=>setT(e.target.value)}/>
+    <button className="btn my-1" onClick={load}>匯入這些餐點</button>{m&&<p className="text-xs">{m}</p>}
+    {!low&&days.map(d=><p key={d} className="text-xs py-0.5">{d}：{sum(d,'kcal')} kcal・蛋白質 {sum(d,'p')}g・油脂 {sum(d,'f')}g・纖維 {sum(d,'fi')}g</p>)}
+  </details>;
+}
+function BodyCalc({low}){const [kg,setKg]=useStore('weight',55);return <><Workout kg={kg} setKg={setKg}/><Food kg={kg} low={low}/></>}
+
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(c=>{let s=String(c??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\n');
+function Save({name,make,label,onDone}){
+  const dl=useCap('downloads');const [m,setM]=useState('');
+  return <button className="btn" onClick={async()=>{try{if(dl){await dl.save({filename:name,data:make()});setM('已送出下載');onDone&&onDone()}else{await copyText(make());setM('無法下載，已複製內容')}}catch(e){setM('沒有存檔，可再試一次')}}}>{m||label}</button>;
+}
+const dump=()=>{const d={};Object.keys(localStorage).filter(k=>k.startsWith('remy:')).forEach(k=>d[k.slice(5)]=JSON.parse(localStorage.getItem(k)));return d};
+const allCsv=()=>{const d=dump(),r=[['類型','日期或序號','內容']];['checkin','events','monthnote','workouts','foods','measure','notes','ledger','port','quick','steps','letter','days','goals','profile','weight','must','marks','lastBackup','words','clips','sop','parking','rescue'].forEach(k=>{const v=d[k];if(!v)return;Object.entries(v).forEach(([i,x])=>r.push([k,x?.date||i,typeof x==='object'?JSON.stringify(x):x]))});return csv(r)};
+function Backup(){
+  const [file,setFile]=useState(null),[m,setM]=useState('');
+  const [last,setLast]=useStore('lastBackup','');
+  const d=dump(),size=k=>Object.keys(d[k]||{}).length;
+  const rows=[['單字','words'],['切片','clips'],['簡報 SOP','sop'],['寄放問題','parking'],['飲食','foods'],['訓練','workouts'],['股票筆記','notes'],['觀察清單','port'],['月曆日期','marks'],['打卡天數','checkin'],['Today Must','must'],['圍度月份','measure'],['體態照片','photos'],['記帳','ledger']];
+  const mark=()=>setLast(new Date().toLocaleString('zh-TW'));
+  const read=async f=>{try{const j=JSON.parse(await f.text());if(j.app!=='remy2027'||!j.data||typeof j.data!=='object')throw 0;setFile(j.data);setM(`檔案含 ${Object.keys(j.data).length} 類資料。匯入會覆蓋同類資料。`)}catch(e){setFile(null);setM('這不是本工作站匯出的 JSON。')}};
+  return <><section className="card"><Title icon="Archive">Data Vault</Title>
+      <p className="text-sm mb-2">上次下載備份：{last||'還沒有紀錄'}</p>
+      <div className="grid grid-cols-2 gap-1 text-sm">{rows.map(([l,k])=><p key={k} className="rounded-lg bg-[#E5E0F5] px-2 py-1">{l}　{size(k)} 筆</p>)}</div></section>
+    <section className="card"><div className="flex flex-wrap gap-2"><Save label="匯出 JSON" name={`remy-${today}.json`} make={()=>JSON.stringify({app:'remy2027',data:dump()})} onDone={mark}/><Save label="匯出 CSV" name={`remy-${today}.csv`} make={allCsv}/><label className="btn cursor-pointer">匯入還原<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>{e.target.files[0]&&read(e.target.files[0]);e.target.value=''}}/></label></div>
+    {m&&<p className="text-xs mt-2">{m}</p>}
+    {file&&<button className="btn mt-2" onClick={()=>{try{Object.entries(file).forEach(([k,v])=>localStorage.setItem('remy:'+k,JSON.stringify(v)));location.reload()}catch(e){setM('寫入失敗，可能儲存空間不足；部分資料可能已覆蓋。')}}}>確認覆蓋並還原</button>}
+    <p className={'text-xs mt-2 '+mute}>還原請用 JSON；CSV 供閱讀。</p></section></>;
+}
+
+const STOCK_DEMO_CARDS={
+ '0050':{ticker:'0050',name:'元大台灣50',market:'台股 ETF',oneLiner:'追蹤台灣市值前 50 大企業，適合當作大盤底倉觀察。',mixTitle:'持股占比（2026/12/22）',revenueMix:[['台積電',60],['聯發科',6.3],['其他成分股',33.7]],scores:[85,65,88],dipDrivers:[40,35,25],moatNote:'成分股定期汰換；但台積電一檔就約六成，分散程度有限。',riskNote:'高度連動台積電與半導體景氣，回檔時不會獨善其身。',lowPressureAction:'不盯盤；若只是大盤震盪，先記下日期與原因再決定。'},
+ NVDA:{ticker:'NVDA',name:'NVIDIA',market:'美股',oneLiner:'AI 算力晶片與軟硬體生態系核心供應商。',mixTitle:'營收占比（FY2027 Q3，至 2026/10/25）',revenueMix:[['資料中心',93],['Edge Computing',7]],scores:[92,86,90],dipDrivers:[30,45,25],moatNote:'CUDA 軟體護城河與世代更新節奏強。',riskNote:'期望值極高，任何資本支出放緩或監管消息都會放大波動。',lowPressureAction:'分批看財報與客戶 capex，不因單日紅黑追高殺低。'}
+};
+function buildStockInfographic(raw=''){
+  const key=raw.trim().toUpperCase();
+  if(!key)return null;
+  if(STOCK_DEMO_CARDS[key])return {...STOCK_DEMO_CARDS[key],isDemo:true,disclaimer:'示範資料／非即時報價，請搭配聯網查證'};
+  return {ticker:key,name:`${key}（待查證標的）`,market:'自訂查詢',oneLiner:'尚未載入財報與新聞；請用下方指令做聯網查證。',moatNote:'需補充法說會或年報摘要。',riskNote:'需確認負債比、產業競爭與當日事件。',lowPressureAction:'先存進觀察清單，等查完當日新聞再寫 1 句筆記。',isDemo:false,disclaimer:'無資料，不畫圖表（非投顧建議）'};
+}
+function buildStockSearchPrompt(ticker='',dateStr='今天'){
+  const s=ticker.trim().toUpperCase()||'這檔股票';
+  return [`請幫我聯網查證 ${dateStr}「${s}」的股價表現、最新新聞與下跌/波動原因。`,'請用 4 塊回答：1. 一句話結論 2. 重點新聞與日期（附來源） 3. 對長期商業邏輯的影響 4. 低壓觀察建議（不給下單指令）。','若查不到即時行情，請明確標示資料時間點，不要猜測。'].join('\n');
+}
+function Bars({title,rows}){const col=['#8FB8CF','#E3A9B2','#B5A8DD'];return <div className="mt-3"><p className="text-xs font-bold mb-1">{title}</p>{rows.map(([l,v],i)=><div key={l} className="flex items-center gap-2 text-xs py-0.5"><span className="w-24 shrink-0">{l}</span><span className="flex-1 h-2 rounded-full bg-[#2E2A2B]/10"><span className="block h-2 rounded-full" style={{width:v+'%',background:col[i%3]}}/></span><span className="w-9 text-right">{v}</span></div>)}</div>}
+function StockCard({port,setPort,keep}){
+  const [q,setQ]=useState(''),[c,setC]=useState(()=>buildStockInfographic('0050'));
+  const has=c&&port.some(p=>p[0].toUpperCase()===c.ticker);
+  const go=()=>setC(buildStockInfographic(q));
+  return <section className="card"><Title icon="Search">股票資訊卡</Title>
+    <div className="flex gap-2"><input className="in" aria-label="股票代號" placeholder="輸入代號：0050、NVDA" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go()}/><button className="btn shrink-0" onClick={go}>查看</button></div>
+    {c&&<div className="mt-3 text-sm"><p><b>{c.name}</b>　{c.market}</p><p>{c.oneLiner}</p>
+      {c.isDemo&&<><Bars title={c.mixTitle+' %'} rows={c.revenueMix}/><Bars title="示意評分（主觀設定，非量化數據）" rows={['護城河','波動度','現金流'].map((l,i)=>[l,c.scores[i]])}/><Bars title="波動來源示意 %（非實際歸因）" rows={['基本面','新聞','情緒'].map((l,i)=>[l,c.dipDrivers[i]])}/></>}
+      <p className="mt-3">優勢：{c.moatNote}</p><p>風險：{c.riskNote}</p><p>低壓行動：{c.lowPressureAction}</p>
+      <p className="text-xs bg-[#F6EBD6] rounded-lg p-2 my-2">{c.disclaimer}</p>
+      <div className="flex flex-wrap gap-2"><Copy label="複製查證 Prompt" text={buildStockSearchPrompt(c.ticker,today)}/><button className="btn" disabled={has} onClick={()=>setPort([...port,[c.ticker,c.name,0,c.ticker==='0050'?'ETF':'個股',c.oneLiner]])}>{has?'已在清單':'加入觀察清單'}</button><button className="btn" onClick={()=>keep({c:c.ticker,t:`${c.oneLiner}\n風險：${c.riskNote}\n行動：${c.lowPressureAction}\n（${c.disclaimer}）`})}>存成筆記</button></div></div>}
+  </section>;
+}
+
+const ASK=['整理商業模式與風險','今天為什麼跌？拆解原因','轉成月度低壓筆記'];
+function Finance(){
+  const [port,setPort]=useStore('port',[]);
+  const [chat,setChat]=useStore('chat',[]);
+  const [notes,setNotes]=useStore('notes',[]);
+  const [sel,setSel]=useState(0),[f,setF]=useState(['','','','ETF']),[text,setText]=useState(''),[busy,setBusy]=useState(''),[web,setWeb]=useState(false);
+  const sample=useCap('sample');
+  useEffect(()=>{sample&&sample.limits().then(l=>setWeb(!!l.webSearch),()=>{})},[sample]);
+  const s=port[sel],who=s?`${s[0]} ${s[1]}（我的觀察理由：${s[4]||'未填'}）`:'（尚未選股票）';
+  const prompt=q=>`請用聯網搜尋查證後，用繁體中文回答。標的：${who}。今天日期：${today}。問題：${q}\n要求：1) 列出最新交易日的收盤價與漲跌幅，附資料時間與來源連結 2) 區分已證實事實、媒體推測、你的推論 3) 說明對長期邏輯的影響與主要風險 4) 查不到就直說，不要編造 5) 不給買賣建議。`;
+  const send=async q=>{if(!q.trim()||busy)return;const h=[...chat,{me:true,t:q,c:s?.[0]||''}];setChat(h.slice(-20));setText('');setBusy('整理中…');
+    try{const r=await sample(`${prompt(q)}\n若無法聯網，開頭註明「未聯網查證」，且不要提供任何價格或今日新聞。回答精簡。\n先前對話：${JSON.stringify(chat.filter(x=>x.c===(s?.[0]||'')).slice(-4).map(x=>x.t))}`,{cache:false,...(web?{webSearch:true}:{}),onText:({text})=>setBusy(text)});
+      setChat([...h,{t:r.text,c:s?.[0]||'',src:(r.sources||[]).filter(x=>/^https?:/.test(x.url)).slice(0,5),web}].slice(-20))}
+    catch(e){setChat([...h,{t:'這次沒有取得回覆。可以稍後再試，或複製查證 Prompt 到其他支援聯網的 AI。',c:s?.[0]||''}])}
+    setBusy('')};
+  const keep=x=>setNotes([{id:uid(),date:today,code:x.c,text:x.t,src:(x.src||[]).map(a=>a.url)},...notes]);
+  const count=new Set(notes.filter(n=>n.date.startsWith(month)).map(n=>n.code||n.id)).size;
+  return <>
+    <p className="rounded-xl bg-[#F6EBD6] p-2 text-xs">需聯網查證／非即時行情、非投顧建議。AI 可能出錯，請核對來源。</p>
+    <section className="card"><Title icon="Eye">觀察清單</Title>
+      <div className="space-y-1">{port.map((p,i)=><div key={i} className="flex items-center gap-2 rounded-xl p-2 border" style={{background:sel===i?'#DCEAF2':'transparent',borderColor:'#2E2A2B22'}}><button className="flex-1 text-left text-sm" aria-pressed={sel===i} onClick={()=>setSel(i)}><b>{p[0]}</b> {p[1]} <span className="text-xs bg-[#F6E2E5] rounded-full px-2">{p[3]}</span><span className={'block text-xs '+mute}>{p[4]}</span></button><X on={()=>{setPort(port.filter((_,j)=>j!==i));setSel(0)}}/></div>)}</div>
+      <div className="grid grid-cols-2 gap-2 mt-2">{['代號','名稱','一句觀察理由'].map((l,i)=><input key={l} className={'in '+(i===2?'col-span-2':'')} placeholder={l} value={f[i]} onChange={e=>setF(f.map((v,j)=>j===i?e.target.value:v))}/>)}<select className="in" value={f[3]} onChange={e=>setF([f[0],f[1],f[2],e.target.value])}>{['ETF','生活','創作','個股'].map(t=><option key={t}>{t}</option>)}</select><button className="btn" onClick={()=>{if(f[0].trim()){setPort([...port,[f[0].trim(),f[1],0,f[3],f[2]]]);setSel(port.length);setF(['','','','ETF'])}}}>加入清單</button></div></section>
+    <StockCard port={port} setPort={setPort} keep={keep}/>
+    <section className="card"><Title icon="NotebookPen">AI 股票筆記本</Title>
+      <p className={'text-xs mb-2 '+mute}>目前標的：{s?s[0]+' '+s[1]:'先在上方加入一檔'}。{sample?(web?'可嘗試聯網搜尋。':'此處無法聯網，回答不含今日行情。'):'此畫面無法使用內嵌 AI，請複製 Prompt。'}</p>
+      <div className="max-h-96 overflow-y-auto space-y-2">{chat.map((x,i)=><div key={i} className="rounded-xl p-2 text-sm whitespace-pre-wrap break-words" style={{background:x.me?'#F6E2E5':'#E5E0F5'}}>{x.t}{x.src?.map(a=><a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="block underline text-xs">{a.title||a.url}</a>)}{!x.me&&<><p className="text-xs">{x.web&&x.src?.length?'含搜尋來源，仍請核對':'未附來源，請先查證'}</p><button className="btn mt-1" onClick={()=>keep(x)}>存成觀察筆記</button></>}</div>)}{busy&&<p className="text-sm whitespace-pre-wrap" aria-live="polite">{busy}</p>}</div>
+      <div className="flex flex-wrap gap-1.5 my-2">{ASK.map(q=><button key={q} className="btn" disabled={!s||!!busy} onClick={()=>sample?send(q):setText(q)}>{q}</button>)}</div>
+      <div className="flex gap-2"><input className="in" placeholder="想問什麼？" value={text} onChange={e=>setText(e.target.value)}/>{sample&&<button className="btn shrink-0" disabled={!!busy} onClick={()=>send(text)}>送出</button>}</div>
+      <div className="mt-2"><Copy label="複製完整查證 Prompt" text={prompt(text||ASK[1])}/></div></section>
+    <section className="card"><Title icon="StickyNote">觀察筆記卡</Title>
+      <p className="text-xs mb-2">本月已整理 {count} 檔，每月 1～2 檔就很好。</p>
+      <div className="flex gap-2 flex-wrap mb-2"><button className="btn" disabled={!text.trim()} onClick={()=>{keep({c:s?.[0]||'',t:text});setText('')}}>把輸入框存成筆記</button><Save label="CSV" name="remy-notes.csv" make={()=>csv([['日期','代號','筆記','來源'],...notes.map(n=>[n.date,n.code,n.text,(n.src||[]).join(' ')])])}/><Save label="JSON" name="remy-notes.json" make={()=>JSON.stringify(notes,null,2)}/></div>
+      {notes.map(n=><article key={n.id} className="rounded-xl border border-[#2E2A2B]/15 p-2 mb-2 text-sm"><div className="flex justify-between"><b>{n.code||'一般'}・{n.date}</b><X on={()=>setNotes(notes.filter(a=>a.id!==n.id))}/></div><p className="whitespace-pre-wrap break-words">{n.text}</p></article>)}</section>
+    <details><summary className="text-sm py-2">白話記帳與 SUMIFS（需要時再打開）</summary><div className="space-y-4"><LedgerBox port={port} setPort={setPort}/></div></details>
+  </>;
+}
+
+function autoClassifyEnglish(text = '', note = '') {
+  const raw = `${text} ${note}`.trim();
+  const lower = raw.toLowerCase();
+  const trimmedText = text.trim();
+  const grammarPatterns = [
+    /\.\.\.|…|___/,
+    /\b(tense|clause|subjunctive|passive|participle|preposition|conjunction|inversion|conditional)\b/,
+    /(時態|子句|倒裝|被動|分詞|假設語氣|介系詞|連接詞|句型|文法)/,
+    /\b(subject|verb|object|s\s*\+\s*v|if\s+s|used\s+to|have\s+to|used\s+to\s+do)\b/,
+  ];
+  if (grammarPatterns.some((re) => re.test(lower))) return 'grammar';
+  const wordsCount = trimmedText.replace(/[\/|]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  const phraseHints = /(片語|慣用語|口語|常用|搭配|idiom|phrase|collocation|slang)/i;
+  if (phraseHints.test(note) || (wordsCount >= 2 && !trimmedText.includes('/'))) return 'phrases';
+  return 'words';
+}
+const CATS={words:['單詞','Words','#E5E0F5'],grammar:['語法','Grammar','#DCEAF2'],phrases:['常用單詞詞語','Common Phrases','#F6E2E5']};
+function English(){
+  const [words,setWords]=useStore('words',[]);
+  const [w,setW]=useState(''),[note,setNote]=useState(''),[find,setFind]=useState(''),[last,setLast]=useState(null);
+  const text=x=>x.word+(x.alt?' / '+x.alt:'');
+  const catOf=x=>CATS[x.cat]?x.cat:autoClassifyEnglish(text(x),x.note);
+  const add=e=>{if(e.key!=='Enter'||e.nativeEvent.isComposing||!w.trim())return;const id=uid();setWords([{id,date:today,word:w.trim(),alt:'',note:note.trim(),cat:autoClassifyEnglish(w,note)},...words]);setLast(id);setW('');setNote('');setFind('')};
+  const cycle=x=>{const k=Object.keys(CATS);setWords(words.map(a=>a.id===x.id?{...a,cat:k[(k.indexOf(catOf(x))+1)%3]}:a))};
+  const badge=x=><button className="btn shrink-0" style={{background:CATS[catOf(x)][2],padding:'2px 10px',fontSize:12}} aria-label={`分類：${CATS[catOf(x)][0]}，點一下切換`} onClick={()=>cycle(x)}>{CATS[catOf(x)][0]}</button>;
+  const fresh=words.find(x=>x.id===last);
+  const hit=words.filter(x=>(text(x)+' '+x.note).toLowerCase().includes(find.toLowerCase()));
+  return <>
+    <div className="flex gap-2"><input className="in" aria-label="內容" placeholder="內容" enterKeyHint="done" value={w} onChange={e=>setW(e.target.value)} onKeyDown={add}/><input className="in" aria-label="一句備註（選填）" placeholder="備註（選填）" enterKeyHint="done" value={note} onChange={e=>setNote(e.target.value)} onKeyDown={add}/></div>
+    {fresh&&<p className="flex items-center gap-2 text-sm" aria-live="polite">已存「{fresh.word}」{badge(fresh)}</p>}
+    <input className="in" aria-label="搜尋" placeholder="搜尋" value={find} onChange={e=>setFind(e.target.value)}/>
+    {Object.entries(CATS).map(([k,[zh,en,bg]])=>{const list=hit.filter(x=>catOf(x)===k);return <section key={k} className="rounded-2xl border border-[#2E2A2B]/15 p-3" style={{background:bg}}><h2 className="text-lg mb-1">{zh}（{en}）</h2>
+      {!list.length&&<p className={'text-sm '+mute}>{find?'沒有符合的內容':'還沒有內容'}</p>}
+      {list.map(x=><div key={x.id} className="flex items-center gap-2 rounded-xl bg-[#FFFDFA] p-2 mt-1 text-sm"><span className="flex-1 min-w-0 break-words"><b>{text(x)}</b><span className={'block text-xs '+mute}>{x.note}</span></span>{badge(x)}<X on={()=>setWords(words.filter(a=>a.id!==x.id))}/></div>)}</section>})}
+  </>;
+}
+function App(){
+  const [saved,setTab]=useStore('tab','Home');
+  const tab=['Home','English','Calendar','Body','Stocks','Vault'].includes(saved)?saved:'Home';
+  const [energy,setEnergy]=useStore('energy','mid');
+  return <main className="max-w-[390px] mx-auto px-4 pt-6 pb-28 space-y-4" style={{paddingTop:'calc(24px + env(safe-area-inset-top))'}}>
+    <header className="flex justify-between items-center"><div><h1 className="text-3xl">雷米 2027 工作站</h1><p className={'text-xs mt-1 '+mute}>不擔心三公里以外與兩個小時以後</p></div><Icon n="UserRound" s={30}/></header>
+    {tab==='Home'&&<Home energy={energy} setEnergy={setEnergy}/>}
+    {tab==='Calendar'&&<Calendar/>}
+    {tab==='Body'&&<Body low={energy==='low'}/>}
+    {tab==='Stocks'&&<Finance/>}
+    {tab==='English'&&<English/>}
+    {tab==='Vault'&&<Backup/>}
+    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] px-3" style={{paddingBottom:'calc(10px + env(safe-area-inset-bottom))'}}><div className="grid grid-cols-6 p-1 rounded-full bg-[#FFFDFA] border border-[#2E2A2B]/15">
+      {[['Home','Home'],['English','Mic'],['Calendar','CalendarDays'],['Body','PersonStanding'],['Stocks','LineChart'],['Vault','Archive']].map(([n,i])=><button key={n} aria-current={tab===n?'page':undefined} onClick={()=>{setTab(n);scrollTo(0,0)}} className={'py-2 rounded-full flex flex-col items-center text-xs '+(tab===n?'bg-[#DCEAF2] font-bold':mute)}><Icon n={i} s={20}/>{n}</button>)}
+    </div></nav>
+  </main>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
